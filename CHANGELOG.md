@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (breaking)
+- `AgentLoopResult.score` (1-10) is removed. The result now has `status` (`"clear"`,
+  `"critical"` or `"pending"`) and `findings`, a tuple of the new `Finding(domain,
+  node_name, vectors, explanation)`. Convenience properties: `is_critical`, `is_pending`,
+  `found_security_issue`, `found_planning_issue` and `has_finding(domain)`.
+  `explanation` is now a short run summary, and `should_stop_network` is unchanged
+  (critical does not mean stop).
+- `NetworkHaltedError` carries `status` and `findings` instead of `score`.
+- Needs a backend that answers with `status` (older backends send `score` and fail with a `KeyError`).
+
 ### Added
 - LangChain and Strands: `on_chat_model_start` / `on_llm_start` events now carry
   `thinking_config`, the model's reasoning/thinking settings exactly as configured

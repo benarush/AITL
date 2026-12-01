@@ -1,5 +1,6 @@
 from .agent_loop import (
     AgentLoopResult,
+    Finding,
     NetworkHaltedError,
     ObservabilityMode,
     evaluate_confidence,
@@ -21,6 +22,7 @@ __all__ = [
     "trellar_strands_single_call",
     "evaluate_confidence",
     "AgentLoopResult",
+    "Finding",
     "NetworkHaltedError",
     "ObservabilityMode",
     # Deprecated

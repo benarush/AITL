@@ -11,10 +11,11 @@ from trellar.callbacks.langchain.langchain_callback import _LangchainAgentCallba
 
 @pytest.fixture
 def mock_http_ok() -> MagicMock:
-    """A successful requests.post response (score=8)."""
+    """A successful requests.post response (status "clear")."""
     resp = MagicMock()
     resp.json.return_value = {
-        "score": 8,
+        "status": "clear",
+        "findings": [],
         "explanation": "looks good",
         "decision_identifier": "decision-1",
         "should_stop_network": False,
@@ -38,7 +39,7 @@ def active_handler() -> _LangchainAgentCallback:
 
 @pytest.fixture
 def post_mock(monkeypatch, mock_http_ok):
-    """Patch the HTTP call made by evaluate_confidence (score 8) and provide an API key.
+    """Patch the HTTP call made by evaluate_confidence (status "clear") and provide an API key.
 
     Also isolates the active-callback ContextVar, so tests that start a run (which
     registers the handler there) cannot leak it into other tests.
