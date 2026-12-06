@@ -29,7 +29,7 @@ def single_call_handler():
 
 
 def _fake_result(**overrides) -> AgentLoopResult:
-    defaults = dict(explanation="looks good", score=8, decision_identifier="decision-1", should_stop_network=False)
+    defaults = dict(explanation="looks good", status="clear", decision_identifier="decision-1", should_stop_network=False)
     defaults.update(overrides)
     return AgentLoopResult(**defaults)
 

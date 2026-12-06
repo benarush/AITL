@@ -51,10 +51,10 @@ def _clean_context():
 
 @pytest.fixture
 def mock_post():
-    """Patch requests.post used by evaluate_confidence (score 8, no halt)."""
+    """Patch requests.post used by evaluate_confidence (status "clear", no halt)."""
     resp = MagicMock()
     resp.json.return_value = {
-        "score": 8, "explanation": "ok", "decision_identifier": "d-1", "should_stop_network": False,
+        "status": "clear", "explanation": "ok", "decision_identifier": "d-1", "should_stop_network": False,
     }
     with patch("trellar.agent_loop.requests.post", return_value=resp) as post:
         yield post
@@ -404,7 +404,7 @@ class TestGraph:
         results = []
         build_graph(trellar_agent, lambda: results.append(evaluate_confidence()))("go")
 
-        assert results[0].score == 8
+        assert results[0].status == "clear"
         payload = mock_post.call_args.kwargs["json"]
         assert payload["agent_name"] == "net-name"
         assert payload["trace_id"] == trellar_agent.trace_id
@@ -654,7 +654,7 @@ class TestSingleCall:
         trellar_agent = trellar_strands_single_call("t", ObservabilityMode.ALWAYS)
         make_agent(trellar_agent, [text_turn("hi")])("go")
 
-        assert trellar_agent.trellar_evaluate_result.score == 8
+        assert trellar_agent.trellar_evaluate_result.status == "clear"
         assert trellar_agent.trellar_evaluate_error is None
         assert _current_callback.get() is None  # released after the call
 
@@ -683,7 +683,7 @@ class TestSingleCall:
         make_agent(trellar_agent, [text_turn("hi")])("go")
 
         mock_post.assert_called_once()
-        assert trellar_agent.trellar_evaluate_result.score == 8
+        assert trellar_agent.trellar_evaluate_result.status == "clear"
 
     def test_none_mode_does_not_evaluate(self, mock_post):
         trellar_agent = trellar_strands_single_call("t", ObservabilityMode.NONE)

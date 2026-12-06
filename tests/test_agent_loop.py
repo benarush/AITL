@@ -12,6 +12,8 @@ import requests
 from trellar import settings
 from trellar.agent_loop import (
     AgentLoopResult,
+    Finding,
+    NetworkHaltedError,
     evaluate_confidence,
     trellar_langchain_agent,
     trellar_langchain_single_call,
@@ -21,20 +23,23 @@ from trellar.callbacks.langchain.single_langchain_callback import _LangchainSing
 
 
 def _successful_post(
-    score: int = 8,
+    status: str = "clear",
     explanation: str = "looks good",
     decision_identifier: str = "decision-1",
     should_stop_network: bool = False,
+    findings: list | None = None,
 ):
-    """Return a mock requests.post response with a JSON body."""
+    """Return a mock requests.post response with a JSON body (no ``findings`` key when None)."""
     resp = MagicMock()
     resp.status_code = 200
     resp.json.return_value = {
-        "score": score,
+        "status": status,
         "explanation": explanation,
         "decision_identifier": decision_identifier,
         "should_stop_network": should_stop_network,
     }
+    if findings is not None:
+        resp.json.return_value["findings"] = findings
     resp.raise_for_status = MagicMock()
     return resp
 
@@ -163,13 +168,73 @@ class TestEvaluateConfidenceValidation:
 class TestEvaluateConfidenceResponse:
     @patch("trellar.agent_loop.requests.post")
     def test_returns_agent_loop_result(self, mock_post, active_handler):
-        mock_post.return_value = _successful_post(score=3, explanation="meh")
+        mock_post.return_value = _successful_post(status="critical", explanation="meh")
 
         result = evaluate_confidence(api_key="key-123")
 
         assert isinstance(result, AgentLoopResult)
-        assert result.score == 3
+        assert result.status == "critical"
         assert result.explanation == "meh"
+
+    @patch("trellar.agent_loop.requests.post")
+    def test_findings_are_parsed(self, mock_post, active_handler):
+        mock_post.return_value = _successful_post(
+            status="critical",
+            findings=[
+                {"domain": "security", "node_name": "mailer", "vectors": ["DATA_LEAK"], "explanation": "leaked"},
+                # Run-level finding, with a key this SDK does not know yet.
+                {"domain": "planning", "node_name": None, "vectors": ["PLAN_DEVIATION"], "explanation": "off plan",
+                 "severity": "high"},
+            ],
+        )
+
+        result = evaluate_confidence(api_key="key-123")
+
+        assert result.findings == (
+            Finding("security", "mailer", ("DATA_LEAK",), "leaked"),
+            Finding("planning", None, ("PLAN_DEVIATION",), "off plan"),
+        )
+        assert result.is_critical and not result.is_pending
+        assert result.found_security_issue and result.found_planning_issue
+        assert result.has_finding("security") and not result.has_finding("compliance")
+
+    @patch("trellar.agent_loop.requests.post")
+    def test_clear_result_has_no_findings(self, mock_post, active_handler):
+        mock_post.return_value = _successful_post()  # a backend that sends no `findings` key
+
+        result = evaluate_confidence(api_key="key-123")
+
+        assert result.findings == ()
+        assert not result.is_critical and not result.is_pending
+        assert not result.found_security_issue and not result.found_planning_issue
+
+    @patch("trellar.agent_loop.requests.post")
+    def test_observability_call_is_pending(self, mock_post, active_handler):
+        mock_post.return_value = _successful_post(status="pending", explanation="")
+
+        result = evaluate_confidence(api_key="key-123", _observability_call=True)
+
+        assert result.is_pending and not result.is_critical
+
+    @patch("trellar.agent_loop.requests.post")
+    def test_halt_signal_raises_with_status_and_findings(self, mock_post, active_handler):
+        finding = {"domain": "security", "node_name": "mailer", "vectors": ["JAILBREAK"], "explanation": "x"}
+        mock_post.return_value = _successful_post(
+            status="critical", should_stop_network=True, findings=[finding], decision_identifier="d-9"
+        )
+
+        with pytest.raises(NetworkHaltedError) as halted:
+            evaluate_confidence(api_key="key-123")
+
+        assert halted.value.status == "critical"
+        assert halted.value.decision_identifier == "d-9"
+        assert halted.value.findings == (Finding("security", "mailer", ("JAILBREAK",), "x"),)
+
+    @patch("trellar.agent_loop.requests.post")
+    def test_critical_without_halt_signal_does_not_raise(self, mock_post, active_handler):
+        mock_post.return_value = _successful_post(status="critical", should_stop_network=False)
+
+        assert evaluate_confidence(api_key="key-123").is_critical
 
     @patch("trellar.agent_loop.requests.post")
     def test_raises_http_error_on_failure_response(self, mock_post, active_handler):

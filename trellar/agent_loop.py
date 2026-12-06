@@ -22,11 +22,62 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class AgentLoopResult:
+class Finding:
+    """One thing Trellar found wrong in the run, reported by one evaluator.
+
+    ``domain`` ("security", "planning", ...) and ``vectors`` (e.g. "DATA_LEAK") are plain
+    strings on purpose: a newer backend can add domains or vectors without breaking this SDK.
+    """
+
+    domain: str
+    node_name: Optional[str]  # None = about the run as a whole, not one agent/tool
+    vectors: tuple[str, ...]
     explanation: str
-    score: int
+
+
+@dataclass(frozen=True)
+class AgentLoopResult:
+    explanation: str  # short summary of the run
+    # "clear" (nothing found), "critical" (something found) or "pending"
+    # (observability call: the evaluation is queued, not ready yet).
+    status: str
     decision_identifier: str
+    # A rule you configured says the run must halt (see ``NetworkHaltedError``).
+    # Independent of ``status``: a run can be critical without a halt.
     should_stop_network: bool
+    findings: tuple[Finding, ...] = ()  # the evidence; empty unless status is "critical"
+
+    @property
+    def is_critical(self) -> bool:
+        return self.status == "critical"
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == "pending"
+
+    def has_finding(self, domain: str) -> bool:
+        return any(finding.domain == domain for finding in self.findings)
+
+    @property
+    def found_security_issue(self) -> bool:
+        return self.has_finding("security")
+
+    @property
+    def found_planning_issue(self) -> bool:
+        return self.has_finding("planning")
+
+
+def _parse_findings(raw_findings: list[dict]) -> tuple[Finding, ...]:
+    """Build ``Finding`` objects from the response; unknown keys are ignored."""
+    return tuple(
+        Finding(
+            domain=raw["domain"],
+            node_name=raw.get("node_name"),
+            vectors=tuple(raw.get("vectors", ())),
+            explanation=raw.get("explanation", ""),
+        )
+        for raw in raw_findings
+    )
 
 
 class ObservabilityMode(str, Enum):
@@ -51,10 +102,17 @@ class ObservabilityMode(str, Enum):
 class NetworkHaltedError(Exception):
     """Raised when the Trellar backend signals the agent network must stop."""
 
-    def __init__(self, explanation: str, score: int, decision_identifier: str):
+    def __init__(
+        self,
+        explanation: str,
+        status: str,
+        decision_identifier: str,
+        findings: tuple[Finding, ...] = (),
+    ):
         self.explanation = explanation
-        self.score = score
+        self.status = status
         self.decision_identifier = decision_identifier
+        self.findings = findings
         super().__init__(
             f"Trellar halted the agent network (decision_identifier={decision_identifier}): {explanation}"
         )
@@ -253,7 +311,7 @@ def evaluate_confidence(
     tags: Optional[Tags] = None,
     _observability_call: bool = False,
 ) -> AgentLoopResult:
-    """Call the Trellar backend to get a confidence score.
+    """Call the Trellar backend to evaluate the run so far.
 
     ``context``, ``trace_id``, and ``agent_name`` are all resolved automatically
     from the active Trellar agent created by :func:`trellar_langchain_agent` — no manual wiring needed.
@@ -280,7 +338,8 @@ def evaluate_confidence(
                   automatic rather than a manual call. Not for external use.
 
     Returns:
-        :class:`AgentLoopResult` with ``explanation`` and ``score`` (1–10).
+        :class:`AgentLoopResult` with ``status`` ("clear" / "critical" / "pending"),
+        a short ``explanation`` and the ``findings`` behind a critical run.
 
     Raises:
         requests.HTTPError: On non-2xx responses.
@@ -344,17 +403,19 @@ def evaluate_confidence(
     data = response.json()
     result = AgentLoopResult(
         explanation=data["explanation"],
-        score=data["score"],
+        status=data["status"],
         decision_identifier=data["decision_identifier"],
         should_stop_network=data["should_stop_network"],
+        findings=_parse_findings(data.get("findings", [])),
     )
     callback._evaluated = True
 
     if result.should_stop_network and not _observability_call :
         raise NetworkHaltedError(
             explanation=result.explanation,
-            score=result.score,
+            status=result.status,
             decision_identifier=result.decision_identifier,
+            findings=result.findings,
         )
 
     return result
