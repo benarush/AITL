@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Needs a backend that answers with `status` (older backends send `score` and fail with a `KeyError`).
 
 ### Added
+- `trellar.sub_agent(name)`: label an LLM call with a stable sub-agent name, e.g.
+  `llm.invoke(messages, config=trellar.sub_agent("planner"))` or
+  `llm.with_config(trellar.sub_agent("planner"))`. The name travels in the LangChain
+  config metadata (never sent to the provider) and is recorded as `sub_agent_name` on
+  `on_chat_model_start` / `on_llm_start` events (`None` when unlabeled). Strands records
+  `agent.name` as `sub_agent_name` on `on_chat_model_start`. The field is additive and
+  optional; the backend can use it for exact-name lookup instead of SimHash.
 - LangChain and Strands: `on_chat_model_start` / `on_llm_start` events now carry
   `thinking_config`, the model's reasoning/thinking settings exactly as configured
   (e.g. `{"thinking": {"type": "enabled", "budget_tokens": 2000}}`,

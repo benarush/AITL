@@ -7,6 +7,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
 
 from ..._context import _current_callback
+from ..._sub_agent import read_sub_agent
 from ..._tags import Tags, check_tags
 from ...agent_loop import ObservabilityMode
 from .._common import (
@@ -286,6 +287,7 @@ class _LangchainAgentCallback(BaseCallbackHandler):
             model=model,
             thinking_config=_extract_thinking_config(serialized, kwargs.get("invocation_params")),
             input={"system": None, "human": "\n".join(prompts)},
+            sub_agent_name=read_sub_agent(kwargs.get("metadata")),
         )
 
     def on_chat_model_start(
@@ -318,6 +320,7 @@ class _LangchainAgentCallback(BaseCallbackHandler):
             thinking_config=_extract_thinking_config(serialized, kwargs.get("invocation_params")),
             input=llm_input,
             tools_hash=tools_hash,
+            sub_agent_name=read_sub_agent(kwargs.get("metadata")),
         )
 
     def on_llm_end(
