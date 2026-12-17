@@ -1,3 +1,4 @@
+from ._sub_agent import sub_agent
 from .agent_loop import (
     AgentLoopResult,
     Finding,
@@ -21,6 +22,7 @@ __all__ = [
     "trellar_strands_agent",
     "trellar_strands_single_call",
     "evaluate_confidence",
+    "sub_agent",
     "AgentLoopResult",
     "Finding",
     "NetworkHaltedError",

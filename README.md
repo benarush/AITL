@@ -308,6 +308,27 @@ def confidence_gate(state):
 - Every value is converted with `str()` before it is sent, so pass values whose `str()` is the form you want stored (for a `UUID`, `str(uuid)` is the usual canonical form). The only special case is `bool`, which becomes `"true"` / `"false"`. `5` and `"5"` are the same tag. Keep values flat and meaningful: a list or dict would be stored as its `str()`, which is rarely what you want.
 - At most 20 tags per call; keys are 1-64 characters from `A-Z a-z 0-9 _ . -`; values are 1-200 characters. A request that breaks these limits is rejected by the backend.
 
+### `sub_agent`
+
+Give an LLM call a stable sub-agent name, so Trellar identifies the sub-agent by name instead of inferring it from its system prompt (useful when system prompts are built dynamically). LangChain / LangGraph only; Strands already uses `Agent(name=...)`.
+
+```python
+import trellar
+
+graph.invoke(state, config={"callbacks": [trellar_agent]})   # unchanged
+
+def plan(state):
+    llm.invoke(messages, config=trellar.sub_agent("planner"))
+
+# or bind the name once
+planner_llm = llm.with_config(trellar.sub_agent("planner"))
+```
+
+- `trellar.sub_agent(name)` returns `{"metadata": {"trellar_sub_agent": name}}`. LangChain passes it to the callback only; it is never sent to the model provider.
+- Use a static name: 1-64 characters from `A-Z a-z 0-9 _ . -`. Anything else raises `ValueError`, so do not build names from per-request data (use `tags` for that).
+- The name is sent as `sub_agent_name` on the LLM start events; calls without a name send `None`.
+- On Python older than 3.11, async code must pass `config` through the node explicitly so the callbacks propagate (same as for any LangChain callback).
+
 ### `AgentLoopResult`
 
 A frozen dataclass with:

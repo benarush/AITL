@@ -297,6 +297,7 @@ class _StrandsAgentCallback(HookProvider):
             thinking_config=_thinking_config(agent),
             input={"system": agent.system_prompt, "human": _llm_human_input(agent.messages)},
             tools_hash=tools_hash,
+            sub_agent_name=agent.name,
         )
 
     def _on_model_end(self, event: AfterModelCallEvent) -> None:

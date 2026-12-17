@@ -47,6 +47,7 @@ class OnChatModelStart(_Base):
     model: str
     tools_hash: Optional[str] = None
     thinking_config: Optional[dict[str, Any]] = None
+    sub_agent_name: Optional[str] = None
 
 
 class OnLlmStart(_Base):
@@ -54,6 +55,7 @@ class OnLlmStart(_Base):
     input: LLMInput
     model: Optional[str] = None
     thinking_config: Optional[dict[str, Any]] = None
+    sub_agent_name: Optional[str] = None
 
 
 class OnLlmEnd(_Base):
