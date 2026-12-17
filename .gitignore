@@ -34,3 +34,4 @@ act.png
 .dockerignore
 
 aitl_ts_lib/
+.cursor/
