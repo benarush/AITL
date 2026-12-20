@@ -146,6 +146,14 @@ class TestSingleAgent:
         assert start["input"] == {"system": "Be brief.", "human": "hello there"}
         assert start["tools_hash"] is None
 
+    def test_model_start_carries_agent_name_as_sub_agent_name(self):
+        trellar_agent = trellar_strands_agent("t")
+        make_agent(trellar_agent, [text_turn("hi")], name="planner")("hello")
+
+        start = events_of(trellar_agent, "on_chat_model_start")[0]
+        assert start["sub_agent_name"] == "planner"
+        assert_backend_accepts(trellar_agent)
+
     def test_multi_turn_history_is_folded_into_human_input(self):
         trellar_agent = trellar_strands_agent("t")
         agent = make_agent(

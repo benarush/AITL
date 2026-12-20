@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-20
+
+### Added
+- `trellar.sub_agent(name)`: label an LLM call with a stable sub-agent name, e.g.
+  `llm.invoke(messages, config=trellar.sub_agent("planner"))` or
+  `llm.with_config(trellar.sub_agent("planner"))`. The name travels in the LangChain
+  config metadata (never sent to the provider) and is recorded as `sub_agent_name` on
+  `on_chat_model_start` / `on_llm_start` events (`None` when unlabeled). Strands records
+  `agent.name` as `sub_agent_name` on `on_chat_model_start`. The field is additive and
+  optional; the backend can use it for exact-name lookup instead of SimHash.
+
+## [0.9.0] - 2026-12-02
+
 ### Changed (breaking)
 - `AgentLoopResult.score` (1-10) is removed. The result now has `status` (`"clear"`,
   `"critical"` or `"pending"`) and `findings`, a tuple of the new `Finding(domain,
@@ -16,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   (critical does not mean stop).
 - `NetworkHaltedError` carries `status` and `findings` instead of `score`.
 - Needs a backend that answers with `status` (older backends send `score` and fail with a `KeyError`).
+
+## [0.8.2] - 2026-11-09
 
 ### Added
 - LangChain and Strands: `on_chat_model_start` / `on_llm_start` events now carry
