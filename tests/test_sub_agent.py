@@ -6,7 +6,6 @@ from typing import Any, TypedDict
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import HumanMessage
-from langgraph.graph import END, START, StateGraph
 
 import trellar
 from trellar._sub_agent import SUB_AGENT_METADATA_KEY, read_sub_agent
@@ -98,10 +97,12 @@ class TestLangGraphPropagation:
 
     @staticmethod
     def _run(node_fn) -> _LangchainAgentCallback:
-        builder = StateGraph(_State)
+        # langgraph is a test-only extra (Python 3.10+); skip rather than fail without it.
+        graph_module = pytest.importorskip("langgraph.graph")
+        builder = graph_module.StateGraph(_State)
         builder.add_node("node", node_fn)
-        builder.add_edge(START, "node")
-        builder.add_edge("node", END)
+        builder.add_edge(graph_module.START, "node")
+        builder.add_edge("node", graph_module.END)
         handler = _LangchainAgentCallback(agent_name="graph-agent")
         builder.compile().invoke({"text": "hi"}, config={"callbacks": [handler]})
         return handler
